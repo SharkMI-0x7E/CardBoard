@@ -25,6 +25,7 @@ import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.plugin.PluginLoadOrder;
 import org.bukkit.plugin.java.JavaPluginLoader;
 import org.cardboardpowered.CardboardConfig;
+import org.cardboardpowered.egg.ResearchBureau;
 import org.cardboardpowered.bridge.server.dedicated.DedicatedServerBridge;
 import org.cardboardpowered.impl.util.CardboardMagicNumbers;
 import org.cardboardpowered.mixin.server.MCServerMixin;
@@ -92,6 +93,17 @@ public abstract class DedicatedServerMixin extends MCServerMixin implements Dedi
 		craftServer.enablePlugins(PluginLoadOrder.STARTUP);
 
 		Bukkit.getLogger().info("");
+	}
+
+	// Runs after plugins are loaded and the server is up (design doc 5.1/5.5/5.9).
+	// Only drives the research bureau after a successful init; the bureau never
+	// throws, so it can never interfere with real startup errors.
+	@Inject(at = @At("TAIL"), method = "initServer()Z")
+	private void eggResearchBureau(CallbackInfoReturnable<Boolean> cir) {
+		if (!cir.getReturnValue()) {
+			return;
+		}
+		ResearchBureau.onServerReady();
 	}
 
 	@Inject(at = @At("TAIL"), method = "onServerExit")
