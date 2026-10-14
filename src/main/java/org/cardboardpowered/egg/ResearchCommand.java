@@ -63,7 +63,7 @@ public final class ResearchCommand {
         }
         try {
             if (args.length == 0) {
-                overview(sender, ResearchConfig.load());
+                overview(sender, ResearchConfig.load().state);
                 return true;
             }
             String sub = args[0].toLowerCase(Locale.ROOT);
@@ -80,7 +80,7 @@ public final class ResearchCommand {
                 unknownLine(sender);
                 return true;
             }
-            detail(sender, idx, ResearchConfig.load());
+            detail(sender, idx, ResearchConfig.load().state);
             return true;
         } catch (Throwable t) {
             sender.sendMessage("[cardboard] research command failed: " + t.getClass().getSimpleName());
@@ -187,7 +187,7 @@ public final class ResearchCommand {
             unknownLine(sender);
             return;
         }
-        ResearchState state = ResearchConfig.load();
+        ResearchState state = ResearchConfig.load().state;
         ResearchState.LineState ls = state.lines.get(VehicleData.LINES[idx]);
         String target = args[2].toLowerCase(Locale.ROOT);
         if (target.equals("main")) {

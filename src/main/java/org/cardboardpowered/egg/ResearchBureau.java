@@ -119,7 +119,13 @@ public final class ResearchBureau {
             return; // eggs disabled; bureau stays dormant and writes nothing
         }
         try {
-            ResearchState state = ResearchConfig.load();
+            ResearchConfig.LoadResult r = ResearchConfig.load();
+            ResearchState state = r.state;
+            if (r.quip != null) {
+                // Design doc 5.10: a flavor quip for a broken research.json (zh + en).
+                CardboardMod.LOGGER.info(r.quip[0]);
+                CardboardMod.LOGGER.info(r.quip[1]);
+            }
             currentState = state;
             prevStartMillis = state.last_start_time;
             long now = System.currentTimeMillis();

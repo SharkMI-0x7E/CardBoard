@@ -243,7 +243,7 @@ public final class MiscEggs {
             });
             runtimeTimer.scheduleAtFixedRate(() -> {
                 try {
-                    ResearchState state = ResearchConfig.load();
+                    ResearchState state = ResearchConfig.load().state;
                     if (state.all_complete_celebrated) {
                         return; // nothing more to say
                     }
