@@ -48,6 +48,9 @@ public class ResearchState {
         public List<String> side_unlocked = new ArrayList<>();
         // Independent current_rp for each unlocked side branch (design doc 5.3.1).
         public Map<String, Integer> side_rp = new LinkedHashMap<>();
+        // Which branch (if any) currently receives this line's RP. null = main tree.
+        // Persisted so the next startup's RP grant follows the player's choice.
+        public String focused_side = null;
     }
 
     public static class Stats {

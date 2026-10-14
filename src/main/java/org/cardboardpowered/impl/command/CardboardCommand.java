@@ -44,6 +44,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.util.StringUtil;
 import org.cardboardpowered.CardboardConfig;
+import org.cardboardpowered.egg.ResearchCommand;
 import org.cardboardpowered.compat.ModCompatibilityDatabase;
 import org.cardboardpowered.compat.ModCompatibilityRule;
 import org.cardboardpowered.mixin.CardboardMixinPlugin;
@@ -67,7 +68,7 @@ public class CardboardCommand extends Command {
 
     private static final List<String> SUBS = ImmutableList.of(
             "help", "version", "about", "tps", "worlds", "mods", "plugins",
-            "debug", "log", "doctor", "dump", "compat", "reload", "lang");
+            "debug", "log", "doctor", "dump", "compat", "reload", "lang", "research");
 
     /** Levels the {@code /cardboard log} subcommand accepts. */
     private static final List<String> LOG_LEVELS = ImmutableList.of(
@@ -186,6 +187,8 @@ public class CardboardCommand extends Command {
                 return reload(sender);
             case "lang":
                 return lang(sender, rest);
+            case "research":
+                return ResearchCommand.execute(sender, rest);
             default:
                 sender.sendMessage(Messages.get(sender, "cmd.unknown", args[0]));
                 return true;
@@ -215,6 +218,7 @@ public class CardboardCommand extends Command {
             case "dump": return "/cardboard dump";
             case "compat": return "/cardboard compat";
             case "reload": return "/cardboard reload";
+            case "research": return "/cardboard research [<线名>|focus <线名> [main|<支线代号>]|import <密码>]";
             default: return "/cardboard lang <zh|en>";
         }
     }
@@ -587,6 +591,7 @@ public class CardboardCommand extends Command {
             if (sub.equals("log") && args.length == 2) return prefixMatches(LOG_LEVELS, args[1]);
             if (sub.equals("debug")) return debugTabComplete(args);
             if (sub.equals("lang") && args.length == 2) return prefixMatches(Arrays.asList("zh", "en"), args[1]);
+            if (sub.equals("research")) return ResearchCommand.tabComplete(rest);
         }
         return ImmutableList.of();
     }

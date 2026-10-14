@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -165,7 +166,7 @@ public final class ResearchBureau {
         }
     }
 
-    // Grant RP for one line and resolve node completion with carry-over (design doc 5.2).
+    // Grant RP for one line and resolve node / side completion with carry-over (5.2 / 5.3.1).
     private static void grantAndProgress(ResearchState state, int li) {
         ResearchState.LineState ls = state.lines.get(VehicleData.LINES[li]);
         if (ls.completed >= 12) {
@@ -177,22 +178,18 @@ public final class ResearchBureau {
         boolean captured = CardboardMod.random.nextInt(100) == 0; // 1/100 prototype capture
 
         if (captured) {
-            ls.current_rp += rp;
             state.stats.prototype_captures++;
             // Direct completion wins over the double; do not stack.
-        } else {
-            if (doubled) {
-                rp *= 2;
-                state.stats.logistics_doubles++;
-            }
-            ls.current_rp += rp;
+        } else if (doubled) {
+            rp *= 2;
+            state.stats.logistics_doubles++;
         }
 
-        // Resolve one or more node completions; leftover RP carries to the next node.
-        while (ls.completed < 12 && ls.current_rp >= VehicleData.NODE_RP[ls.completed]) {
-            ls.current_rp -= VehicleData.NODE_RP[ls.completed];
-            ls.completed++;
-            unlockSidesForNode(li, ls, ls.completed);
+        String focus = ls.focused_side;
+        if (focus != null && ls.side_unlocked.contains(focus)) {
+            applyToSide(state, li, ls, focus, rp, captured);
+        } else {
+            applyToMain(state, li, ls, rp, captured);
         }
 
         if (ls.completed > before) {
@@ -200,6 +197,56 @@ public final class ResearchBureau {
         } else {
             ls.stuck_count++;
         }
+    }
+
+    private static void applyToMain(ResearchState state, int li, ResearchState.LineState ls, int rp, boolean captured) {
+        int cur = ls.current_rp + rp;
+        if (captured) {
+            // Capture completes the current node regardless of RP, leftover carries over.
+            int req = VehicleData.NODE_RP[ls.completed];
+            ls.completed++;
+            unlockSidesForNode(li, ls, ls.completed);
+            ls.current_rp = (ls.completed < 12) ? Math.max(0, cur - req) : 0;
+        } else {
+            ls.current_rp = cur;
+        }
+        resolveMain(li, ls);
+    }
+
+    private static void applyToSide(ResearchState state, int li, ResearchState.LineState ls,
+            String focus, int rp, boolean captured) {
+        int attach = attachNodeOf(li, focus);
+        int req = VehicleData.sideRp(attach);
+        int cur = ls.side_rp.getOrDefault(focus, 0) + rp;
+        if (captured) {
+            cur = Math.max(cur, req); // capture completes the branch regardless
+        }
+        if (cur >= req) {
+            ls.side_rp.put(focus, req);
+            ls.focused_side = null; // branch done -> auto switch back to main (design doc 5.3.1)
+            int leftover = Math.max(0, cur - req);
+            ls.current_rp += leftover;
+            resolveMain(li, ls);
+        } else {
+            ls.side_rp.put(focus, cur);
+        }
+    }
+
+    private static void resolveMain(int li, ResearchState.LineState ls) {
+        while (ls.completed < 12 && ls.current_rp >= VehicleData.NODE_RP[ls.completed]) {
+            ls.current_rp -= VehicleData.NODE_RP[ls.completed];
+            ls.completed++;
+            unlockSidesForNode(li, ls, ls.completed);
+        }
+    }
+
+    private static int attachNodeOf(int li, String code) {
+        for (String[] side : VehicleData.SIDE_VEHICLES[li]) {
+            if (side[0].equals(code)) {
+                return Integer.parseInt(side[3]);
+            }
+        }
+        return -1;
     }
 
     private static void unlockSidesForNode(int li, ResearchState.LineState ls, int node1) {
@@ -214,7 +261,7 @@ public final class ResearchBureau {
     }
 
     // Ensure side branches for already-cleared nodes are unlocked after a load.
-    private static void reconcileSides(int li, ResearchState.LineState ls) {
+    static void reconcileSides(int li, ResearchState.LineState ls) {
         String[][] sides = VehicleData.SIDE_VEHICLES[li];
         for (String[] side : sides) {
             int attach = Integer.parseInt(side[3]);
@@ -387,6 +434,49 @@ public final class ResearchBureau {
         CardboardMod.LOGGER.info("\u4e00\u4e2a AI \u5199\u7684\u7814\u53d1\u7cfb\u7edf\uff0c\u88ab\u4e00\u4e2a\u4eba\u73a9\u7a7f\u4e86\u3002");
         CardboardMod.LOGGER.info("An AI-written research system, beaten by one person.");
         CardboardMod.LOGGER.info("");
+    }
+
+    // Decode a 24-bit archive password (design doc 5.9). Throws IllegalArgumentException
+    // on malformed input or a checksum mismatch. Used by /cardboard research import.
+    public static DecodedArchive decodeArchive(String raw) {
+        String code = raw.trim().toUpperCase(Locale.ROOT).replace("-", "");
+        if (code.length() != 24) {
+            throw new IllegalArgumentException("length");
+        }
+        String g1 = code.substring(0, 4);
+        String g2 = code.substring(4, 8);
+        String g3 = code.substring(8, 12);
+        String g4 = code.substring(12, 16);
+        String g5 = code.substring(16, 20);
+        String g6 = code.substring(20, 24);
+        int[] groups = {
+            Integer.parseInt(g1, 16), Integer.parseInt(g2, 16), Integer.parseInt(g3, 16),
+            Integer.parseInt(g4, 16), Integer.parseInt(g5, 16)
+        };
+        int xor = groups[0] ^ groups[1] ^ groups[2] ^ groups[3] ^ groups[4];
+        int cs = xor & 0xF;
+        int g6cs = Integer.parseInt(g6.substring(2, 3), 16);
+        if (cs != g6cs) {
+            throw new IllegalArgumentException("checksum");
+        }
+        DecodedArchive d = new DecodedArchive();
+        d.totalStarts = groups[0];
+        d.completed[0] = (groups[1] >> 8) & 0xFF;
+        d.completed[1] = groups[1] & 0xFF;
+        d.completed[2] = (groups[2] >> 8) & 0xFF;
+        d.completed[3] = groups[2] & 0xFF;
+        d.completed[4] = (groups[3] >> 8) & 0xFF;
+        d.completed[5] = groups[3] & 0xFF;
+        d.activeLine = (groups[4] >> 12) & 0xF;
+        d.activeRp = ((groups[4] & 0xFF) << 8) | Integer.parseInt(g6.substring(0, 2), 16);
+        return d;
+    }
+
+    public static final class DecodedArchive {
+        public int totalStarts;
+        public int[] completed = new int[6];
+        public int activeLine;
+        public int activeRp;
     }
 
     private static String hex4(int v) {
