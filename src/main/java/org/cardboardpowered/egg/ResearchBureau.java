@@ -22,7 +22,6 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -397,16 +396,7 @@ public final class ResearchBureau {
         for (int i = 0; i < VehicleData.LINES.length; i++) {
             completed[i] = state.lines.get(VehicleData.LINES[i]).completed;
         }
-        String g1 = hex4(state.total_starts);
-        String g2 = hex2(completed[0]) + hex2(completed[1]);
-        String g3 = hex2(completed[2]) + hex2(completed[3]);
-        String g4 = hex2(completed[4]) + hex2(completed[5]);
-        String g5 = hex1(activeIdx < 0 ? 0 : activeIdx) + "0" + hex2((activeRp >> 8) & 0xFF);
-        int xor = Integer.parseInt(g1, 16) ^ Integer.parseInt(g2, 16) ^ Integer.parseInt(g3, 16)
-            ^ Integer.parseInt(g4, 16) ^ Integer.parseInt(g5, 16);
-        int cs = xor & 0xF;
-        String g6 = hex2(activeRp & 0xFF) + hex1(cs) + "0";
-        String code = g1 + "-" + g2 + "-" + g3 + "-" + g4 + "-" + g5 + "-" + g6;
+        String code = ArchiveCodec.encode(state.total_starts, completed, activeIdx, activeRp);
         CardboardMod.LOGGER.info("\u5361\u724c\u677f \u7814\u53d1\u5c40\u6863\u6848 \u2502 " + code);
         CardboardMod.LOGGER.info("Cardboard Research Bureau archive \u2502 " + code);
     }
@@ -442,38 +432,15 @@ public final class ResearchBureau {
 
     // Decode a 24-bit archive password (design doc 5.9). Throws IllegalArgumentException
     // on malformed input or a checksum mismatch. Used by /cardboard research import.
+    // Delegates the pure math to ArchiveCodec so it can be unit-tested without Fabric.
     public static DecodedArchive decodeArchive(String raw) {
-        String code = raw.trim().toUpperCase(Locale.ROOT).replace("-", "");
-        if (code.length() != 24) {
-            throw new IllegalArgumentException("length");
-        }
-        String g1 = code.substring(0, 4);
-        String g2 = code.substring(4, 8);
-        String g3 = code.substring(8, 12);
-        String g4 = code.substring(12, 16);
-        String g5 = code.substring(16, 20);
-        String g6 = code.substring(20, 24);
-        int[] groups = {
-            Integer.parseInt(g1, 16), Integer.parseInt(g2, 16), Integer.parseInt(g3, 16),
-            Integer.parseInt(g4, 16), Integer.parseInt(g5, 16)
-        };
-        int xor = groups[0] ^ groups[1] ^ groups[2] ^ groups[3] ^ groups[4];
-        int cs = xor & 0xF;
-        int g6cs = Integer.parseInt(g6.substring(2, 3), 16);
-        if (cs != g6cs) {
-            throw new IllegalArgumentException("checksum");
-        }
-        DecodedArchive d = new DecodedArchive();
-        d.totalStarts = groups[0];
-        d.completed[0] = (groups[1] >> 8) & 0xFF;
-        d.completed[1] = groups[1] & 0xFF;
-        d.completed[2] = (groups[2] >> 8) & 0xFF;
-        d.completed[3] = groups[2] & 0xFF;
-        d.completed[4] = (groups[3] >> 8) & 0xFF;
-        d.completed[5] = groups[3] & 0xFF;
-        d.activeLine = (groups[4] >> 12) & 0xF;
-        d.activeRp = ((groups[4] & 0xFF) << 8) | Integer.parseInt(g6.substring(0, 2), 16);
-        return d;
+        ArchiveCodec.Decoded d = ArchiveCodec.decode(raw);
+        DecodedArchive out = new DecodedArchive();
+        out.totalStarts = d.totalStarts;
+        out.completed = d.completed;
+        out.activeLine = d.activeLine;
+        out.activeRp = d.activeRp;
+        return out;
     }
 
     public static final class DecodedArchive {
@@ -481,17 +448,5 @@ public final class ResearchBureau {
         public int[] completed = new int[6];
         public int activeLine;
         public int activeRp;
-    }
-
-    private static String hex4(int v) {
-        return String.format("%04X", v & 0xFFFF);
-    }
-
-    private static String hex2(int v) {
-        return String.format("%02X", v & 0xFF);
-    }
-
-    private static String hex1(int v) {
-        return String.format("%01X", v & 0xF);
     }
 }
