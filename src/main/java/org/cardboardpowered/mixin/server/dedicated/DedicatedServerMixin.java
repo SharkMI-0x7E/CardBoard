@@ -25,6 +25,7 @@ import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.plugin.PluginLoadOrder;
 import org.bukkit.plugin.java.JavaPluginLoader;
 import org.cardboardpowered.CardboardConfig;
+import org.cardboardpowered.egg.EggErrorAppender;
 import org.cardboardpowered.egg.ResearchBureau;
 import org.cardboardpowered.bridge.server.dedicated.DedicatedServerBridge;
 import org.cardboardpowered.impl.util.CardboardMagicNumbers;
@@ -103,6 +104,8 @@ public abstract class DedicatedServerMixin extends MCServerMixin implements Dedi
 		if (!cir.getReturnValue()) {
 			return;
 		}
+		// Idempotent; re-adds the error-quip appender if logging was reconfigured.
+		EggErrorAppender.register();
 		ResearchBureau.onServerReady();
 	}
 

@@ -54,6 +54,7 @@ import me.isaiah.common.event.entity.player.PlayerGamemodeChangeEvent;
 import me.isaiah.common.event.entity.player.ServerPlayerInitEvent;
 import me.isaiah.common.event.server.ServerWorldInitEvent;
 import net.fabricmc.api.ModInitializer;
+import org.cardboardpowered.egg.EggErrorAppender;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import net.minecraft.ChatFormatting;
@@ -99,6 +100,9 @@ public class CardboardMod implements ModInitializer {
         }
 
         new File("plugins").mkdirs();
+
+        // Easter egg 2: append a small quip after a real error (idempotent).
+        EggErrorAppender.register();
 
         int r = EventRegistery.registerAll(this);
 
