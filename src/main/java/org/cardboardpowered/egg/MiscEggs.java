@@ -23,6 +23,7 @@ import java.time.LocalTime;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import org.cardboardpowered.CardboardConfig;
 import org.cardboardpowered.CardboardMod;
 
 /**
@@ -75,6 +76,9 @@ public final class MiscEggs {
 
     /** Startup quips: policy focus (egg 1), egg 7 startup items, and 5.12 linkage. */
     public static void printStartupQuips(ResearchState state, long prevStartMillis) {
+        if (!CardboardConfig.EASTER_EGGS) {
+            return;
+        }
         try {
             printPolicy();
             printEgg7Startup(state);
@@ -176,6 +180,9 @@ public final class MiscEggs {
 
     /** Egg 7-4: normal shutdown. Print only; never touch lifecycle methods. */
     public static void printShutdownQuip() {
+        if (!CardboardConfig.EASTER_EGGS) {
+            return;
+        }
         try {
             info("[cardboard] \u670d\u52a1\u5668\u6b63\u5728\u5173\u95ed\u3002Cardboard \u6536\u62eb\u597d\u4e1c\u897f\uff0c\u5173\u706f\uff0c\u8d70\u4e86\u3002",
                 "[cardboard] Server shutting down. Cardboard packs up, turns off the lights, and leaves.");
@@ -186,6 +193,9 @@ public final class MiscEggs {
 
     /** Egg 7-5: first player path this run. Print once per JVM. */
     public static void onFirstPlayer() {
+        if (!CardboardConfig.EASTER_EGGS) {
+            return;
+        }
         try {
             if (firstPlayerPrinted) {
                 return;
@@ -200,6 +210,9 @@ public final class MiscEggs {
 
     /** Egg 7-6: last player just left (online count -> 0). */
     public static void onLastPlayerLeft(int playerCountBeforeRemoval) {
+        if (!CardboardConfig.EASTER_EGGS) {
+            return;
+        }
         try {
             // Called from PlayerList#remove HEAD; the leaving player is still in the
             // list at that point, so size()==1 means this quit empties the server.
@@ -215,6 +228,9 @@ public final class MiscEggs {
 
     /** Egg 7-8: every 24h of continuous runtime. Re-arms each JVM start. */
     public static synchronized void startRuntimeTimer() {
+        if (!CardboardConfig.EASTER_EGGS) {
+            return;
+        }
         if (runtimeTimerStarted) {
             return;
         }

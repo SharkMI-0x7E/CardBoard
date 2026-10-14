@@ -148,6 +148,11 @@ debug_print_all_calls: false
 debug_player: false
 debug_other: false
 debug_print_remaputil: false
+
+# 彩蛋系统（纯日志文字，零游戏作用；默认关闭，需手动开启）
+# 开启后才有研发局（research）等控制台彩蛋；其进度存于独立的 research.json，
+# 由游戏进程按玩家行为写入，不在此配置文件内。
+easter-eggs: false
 ```
 
 详细的冲突检测配置说明，请参阅 [docs/mixin-conflict-detection/user-guide.md](docs/mixin-conflict-detection/user-guide.md)。

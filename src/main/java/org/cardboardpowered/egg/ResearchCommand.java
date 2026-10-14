@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.bukkit.command.CommandSender;
 import org.bukkit.util.StringUtil;
+import org.cardboardpowered.CardboardConfig;
 
 /**
  * Handles {@code /cardboard research ...} (design doc 5.11).
@@ -53,6 +54,13 @@ public final class ResearchCommand {
     }
 
     public static boolean execute(CommandSender sender, String[] args) {
+        if (!CardboardConfig.EASTER_EGGS) {
+            sender.sendMessage("[cardboard] 彩蛋系统当前已关闭（默认）。");
+            sender.sendMessage("[cardboard] Easter eggs are currently off (default).");
+            sender.sendMessage("[cardboard] 在 cardboard-config.yml 设置 easter-eggs: true 可启用。");
+            sender.sendMessage("[cardboard] Set 'easter-eggs: true' in cardboard-config.yml to enable.");
+            return true;
+        }
         try {
             if (args.length == 0) {
                 overview(sender, ResearchConfig.load());

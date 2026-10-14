@@ -133,9 +133,19 @@ public class CardboardConfig {
 						"# \tdebug_other: Print other debug info",
 						"# \tdebug_print_remaputil: Print RemapUtils mapping details"
 				)
-				.keys("debug_print_event_call", "debug_print_all_calls", "debug_player", "debug_other", "debug_print_remaputil")
-				.values("false", "false", "false", "false", "false")
-			);
+			.keys("debug_print_event_call", "debug_print_all_calls", "debug_player", "debug_other", "debug_print_remaputil")
+			.values("false", "false", "false", "false", "false")
+		)
+		.addSection(new ConfigSection("easter-eggs")
+			.comments(
+					"# Easter Eggs - opt-in, text-only console flavor",
+					"# OFF by default. When false, no egg logic runs and no egg files are written.",
+					"# When true, enables the Cardboard 'Research Bureau' and other console quips.",
+					"# The bureau's own progress lives in research.json (written by gameplay), not here."
+			)
+			.keys("easter-eggs")
+			.values("false")
+		);
 
 	private static class DefaultConfig {
 		private ArrayList<ConfigSection> sections;
@@ -221,6 +231,7 @@ public class CardboardConfig {
 	public static boolean runtimeConflictScan = false;
 	public static boolean conflictScanJsonOutput = false;
 	public static boolean autoDisableFatalConflicts = false;
+	public static boolean EASTER_EGGS = false;
 
     public static void setup() throws Exception {
         File fabDir = FabricLoader.getInstance().getConfigDir().toFile();
@@ -265,6 +276,7 @@ public class CardboardConfig {
         runtimeConflictScan = config.getOrDefault("runtime_conflict_scan", false);
         conflictScanJsonOutput = config.getOrDefault("conflict_scan_json_output", false);
         autoDisableFatalConflicts = config.getOrDefault("auto_disable_fatal_conflicts", false);
+        EASTER_EGGS = config.getOrDefault("easter-eggs", false);
         
         if (shouldStripConsoleColor && isBetterConsole()) {
         	shouldStripConsoleColor = false;

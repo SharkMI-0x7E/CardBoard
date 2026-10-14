@@ -26,6 +26,7 @@ import java.util.Locale;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import org.cardboardpowered.CardboardConfig;
 import org.cardboardpowered.CardboardMod;
 
 /**
@@ -115,6 +116,9 @@ public final class ResearchBureau {
     }
 
     public static void onServerReady() {
+        if (!CardboardConfig.EASTER_EGGS) {
+            return; // eggs disabled; bureau stays dormant and writes nothing
+        }
         try {
             ResearchState state = ResearchConfig.load();
             currentState = state;

@@ -29,6 +29,7 @@ import org.apache.logging.log4j.core.LoggerContext;
 import org.apache.logging.log4j.core.config.Configuration;
 import org.apache.logging.log4j.core.config.LoggerConfig;
 import org.apache.logging.log4j.core.config.Property;
+import org.cardboardpowered.CardboardConfig;
 import org.cardboardpowered.CardboardMod;
 
 /**
@@ -93,6 +94,9 @@ public class EggErrorAppender extends AbstractAppender {
 
     /** Idempotently register this appender on the root logger. Safe to call repeatedly. */
     public static synchronized void register() {
+        if (!CardboardConfig.EASTER_EGGS) {
+            return; // eggs disabled; do not attach the error-quip appender
+        }
         try {
             LoggerContext ctx = (LoggerContext) LogManager.getContext(false);
             Configuration conf = ctx.getConfiguration();
