@@ -26,6 +26,7 @@ import org.bukkit.plugin.PluginLoadOrder;
 import org.bukkit.plugin.java.JavaPluginLoader;
 import org.cardboardpowered.CardboardConfig;
 import org.cardboardpowered.egg.EggErrorAppender;
+import org.cardboardpowered.egg.MiscEggs;
 import org.cardboardpowered.egg.ResearchBureau;
 import org.cardboardpowered.bridge.server.dedicated.DedicatedServerBridge;
 import org.cardboardpowered.impl.util.CardboardMagicNumbers;
@@ -107,11 +108,17 @@ public abstract class DedicatedServerMixin extends MCServerMixin implements Dedi
 		// Idempotent; re-adds the error-quip appender if logging was reconfigured.
 		EggErrorAppender.register();
 		ResearchBureau.onServerReady();
+		// Egg 1 / egg 7 startup items / 5.12 linkage, after the bureau's own sequence.
+		MiscEggs.printStartupQuips(ResearchBureau.getState(), ResearchBureau.getPrevStartMillis());
+		// Egg 7-8: 24h runtime quip timer.
+		MiscEggs.startRuntimeTimer();
 	}
 
 	@Inject(at = @At("TAIL"), method = "onServerExit")
 	public void killProcess(CallbackInfo ci) {
 		BukkitLogger.getLogger().info("Goodbye!");
+		// Egg 7-4: normal shutdown quip. Print only; never touches lifecycle methods.
+		MiscEggs.printShutdownQuip();
 		// NOTE: do NOT call server.stopServer() here. MinecraftServer.runServer()
 		// already ran stopServer() (with the Bukkit plugin shutdown + world save)
 		// before onServerExit. Calling it again starts a SECOND save pass while the

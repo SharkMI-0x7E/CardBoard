@@ -56,6 +56,7 @@ import org.cardboardpowered.bridge.world.entity.EntityBridge;
 import org.cardboardpowered.bridge.world.level.LevelBridge;
 import org.cardboardpowered.extras.PlayerList_LoginResult;
 import org.cardboardpowered.extras.ServerPlayer_RespawnResult;
+import org.cardboardpowered.egg.MiscEggs;
 import org.bukkit.craftbukkit.entity.CraftPlayer;
 import org.cardboardpowered.impl.world.CraftWorld;
 import org.slf4j.Logger;
@@ -113,6 +114,8 @@ public abstract class PlayerListMixin implements PlayerListBridge {
     @Inject(method = "placeNewPlayer", at = @At("HEAD"))
     public void onConnect(Connection connection, ServerPlayer player, CommonListenerCookie clientData, CallbackInfo ci) {
         this.plr = (CraftPlayer) CraftServer.INSTANCE.getPlayer(player);
+        // Egg 7-5: first player path this JVM. Prints once; never breaks join.
+        MiscEggs.onFirstPlayer();
     }
 
     @Redirect(method = "placeNewPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/players/PlayerList;broadcastSystemMessage(Lnet/minecraft/network/chat/Component;Z)V"))
@@ -152,6 +155,8 @@ public abstract class PlayerListMixin implements PlayerListBridge {
 
     @Inject(at = @At("HEAD"), method = "remove")
     public void firePlayerQuitEvent(ServerPlayer player, CallbackInfo ci) {
+        // Egg 7-6: only fires when this quit empties the server (see MiscEggs guard).
+        MiscEggs.onLastPlayerLeft(players.size());
         player.closeContainer();
 
         PlayerQuitEvent playerQuitEvent = new PlayerQuitEvent(CraftServer.INSTANCE.getPlayer(player), "\u00A7e" + player.getDisplayName().getString() + " left the game");
