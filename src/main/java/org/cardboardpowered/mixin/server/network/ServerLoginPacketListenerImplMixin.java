@@ -24,6 +24,7 @@ import org.cardboardpowered.bridge.server.network.ServerLoginPacketListenerImplB
 import com.destroystokyo.paper.profile.CraftPlayerProfile;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
+import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.exceptions.AuthenticationUnavailableException;
 import com.mojang.authlib.yggdrasil.ProfileResult;
@@ -34,11 +35,8 @@ import net.kyori.adventure.text.Component;
 import net.minecraft.DefaultUncaughtExceptionHandler;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.network.Connection;
-import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.configuration.ConfigurationProtocols;
-import net.minecraft.network.protocol.login.ClientboundLoginCompressionPacket;
 import net.minecraft.network.protocol.login.ClientboundLoginDisconnectPacket;
-import net.minecraft.network.protocol.login.ClientboundLoginFinishedPacket;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 import net.minecraft.network.protocol.login.ServerboundKeyPacket;
 import net.minecraft.network.protocol.login.ServerboundLoginAcknowledgedPacket;
@@ -47,7 +45,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
-import net.minecraft.server.network.ServerLoginPacketListenerImpl.State;
 import net.minecraft.server.players.NameAndId;
 import net.minecraft.server.players.PlayerList;
 import net.minecraft.util.Crypt;
@@ -65,10 +62,10 @@ import org.cardboardpowered.bridge.server.network.ServerConfigurationPacketListe
 import org.cardboardpowered.util.MixinInfo;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
@@ -163,13 +160,21 @@ public abstract class ServerLoginPacketListenerImplMixin implements ServerLoginP
 		this.hostname = s;
 	}
 
-	/**
-	 * @author cardboard
-	 * @reason Bukkit login changes
-	 */
-	// TODO: Cannot replace with @Inject - requires replicating full vanilla key validation + encryption + authentication flow which uses private fields and methods not accessible via @Shadow
-	@Overwrite
-	public void handleKey(ServerboundKeyPacket packet) {
+	// NOTE: never @Overwrite a vanilla method that other mods may inject into. An overwrite "claims"
+	// the method for this mixin, and Mixin rejects every lower-priority mixin injection targeting it:
+	// "cannot inject into ... merged by <this mixin> with priority 999". The old @Overwrite of
+	// verifyLoginAndFinishConnectionSetup broke raknetify (priority 900), which redirects
+	// MinecraftServer.getCompressionThreshold() in that method; the rejection aborted class_3248
+	// transformation -> server startup crash. HEAD + cancel keeps the vanilla body in place (so
+	// foreign injections still resolve) while still fully replacing the logic, exactly like an
+	// overwrite. See BUG-011 / BUG-023 in docs/ai.
+	@Inject(method = "handleKey", at = @At("HEAD"), cancellable = true)
+	private void cardboard$handleKey(ServerboundKeyPacket packet, CallbackInfo ci) {
+		this.cardboard$handleKeyImpl(packet);
+		ci.cancel();
+	}
+
+	private void cardboard$handleKeyImpl(ServerboundKeyPacket packet) {
 		Validate.validState(this.state == ServerLoginPacketListenerImpl.State.KEY, "Unexpected key packet", new Object[0]);
 		final String string;
 		try {
@@ -367,40 +372,26 @@ public abstract class ServerLoginPacketListenerImplMixin implements ServerLoginP
 		}
 	}
 
-	/**
-	 * @author cardboard mod
-	 * @reason
-	 */
-	// TODO: Cannot replace with @Inject - wraps around login completion flow with Bukkit event handling, requires access to private state
-	@Overwrite
-	private void verifyLoginAndFinishConnectionSetup(GameProfile profile) {
-		PlayerList playerList = this.server.getPlayerList();
-		net.minecraft.network.chat.Component component = org.bukkit.craftbukkit.event.CraftEventFactory.handleLoginResult(((PlayerListBridge)playerList).cardboard$canPlayerLogin(this.connection.getRemoteAddress(), new NameAndId(profile)), this.paperLoginConnection(), this.connection, profile, this.server, true); // Paper
-		if (component != null) {
-			this.disconnect(component);
-		} else {
-			if (this.server.getCompressionThreshold() >= 0 && !this.connection.isMemoryConnection()) {
-				this.connection
-						.send(
-								new ClientboundLoginCompressionPacket(this.server.getCompressionThreshold()),
-								PacketSendListener.thenRun(() -> this.connection.setupCompression(this.server.getCompressionThreshold(), true))
-						);
-			}
-
-			boolean flag = playerList.disconnectAllPlayersWithProfile(profile.id());
-			if (flag) {
-				this.state = ServerLoginPacketListenerImpl.State.WAITING_FOR_DUPE_DISCONNECT;
-			} else {
-				this.finishLoginAndWaitForClient(profile);
-			}
-		}
+	// Bukkit/Paper differ from vanilla in exactly one place of the login finalization: the
+	// whitelist/ban check must go through CraftEventFactory so PlayerLoginEvent (and the Paper login
+	// connection) fire. Redirecting that single call keeps the vanilla method body (compression setup,
+	// duplicate-profile handling) intact, so every other mod's injection into it still resolves and
+	// still runs. Do NOT replace the whole method here: @Overwrite made Mixin reject raknetify's
+	// @Redirect at priority 900 ("cannot inject into ... merged by <this mixin> with priority 999"),
+	// which aborted class_3248 transformation and killed server startup.
+	@Redirect(
+			method = "verifyLoginAndFinishConnectionSetup",
+			at = @At(
+					value = "INVOKE",
+					target = "Lnet/minecraft/server/players/PlayerList;canPlayerLogin(Ljava/net/SocketAddress;Lnet/minecraft/server/players/NameAndId;)Lnet/minecraft/network/chat/Component;"
+			)
+	)
+	private net.minecraft.network.chat.Component cardboard$handleLoginResult(PlayerList playerList, SocketAddress remoteAddress,
+			NameAndId nameAndId, @Local(argsOnly = true) GameProfile profile) {
+		return org.bukkit.craftbukkit.event.CraftEventFactory.handleLoginResult(
+				((PlayerListBridge) playerList).cardboard$canPlayerLogin(remoteAddress, nameAndId),
+				this.paperLoginConnection(), this.connection, profile, this.server, true);
 	}
-    
-    @Shadow
-    private void finishLoginAndWaitForClient(GameProfile profile) {
-        this.state = State.PROTOCOL_SWITCHING;
-        this.connection.send(new ClientboundLoginFinishedPacket(profile));
-    }
 
 	@Inject(at = @At("TAIL"), method = "handleHello")
 	public void spigotHello(ServerboundHelloPacket packetlogininstart, CallbackInfo ci) {
